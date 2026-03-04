@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ragdb
+      POSTGRES_USER: raguser
+      POSTGRES_PASSWORD: ragpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raguser -d ragdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: .
+    container_name: rag_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://raguser:ragpass@postgres:5432/ragdb
+      TOP_K: "20"
+      CHUNK_SIZE: "1000"
+      CHUNK_OVERLAP: "200"
+      OLLAMA_LLM_MODEL: "mistral-small-2506"
+      OLLAMA_EMBED_MODEL: "nomic-embed-text"
+      ADMIN_TG_IDS: 1308644440
+    volumes:
+      - storage_data:/app/storage
+      - hf_cache:/root/.cache/huggingface
+    ports:
+      - "8000:8000"
+    command: >
+      bash -lc "uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
+
+  bot:
+    build: .
+    container_name: rag_bot
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      TG_TOKEN: ${TG_TOKEN}
+      BACKEND_URL: http://backend:8000
+    volumes:
+      - storage_data:/app/storage
+    command: >
+      bash -lc "python -m bot.bot"
+
+volumes:
+  pg_data:
+  storage_data:
+  hf_cache:
