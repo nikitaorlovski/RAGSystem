@@ -16,5 +16,11 @@
         </introspection-scope>
       </schema-mapping>
     </data-source>
+    <data-source name="ragdb@pgvector-production-44ff.up.railway.app" uuid="c83a12cb-3771-4b63-bb84-86d3d37f132c">
+      <database-info product="" version="" jdbc-version="" driver-name="" driver-version="" dbms="POSTGRES" />
+      <secret-storage>master_key</secret-storage>
+      <user-name>ragusert</user-name>
+      <schema-mapping />
+    </data-source>
   </component>
 </project>

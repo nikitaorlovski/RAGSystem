@@ -8,5 +8,12 @@
       <jdbc-url>jdbc:postgresql://localhost:5432/ragdb</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
+    <data-source source="LOCAL" name="ragdb@pgvector-production-44ff.up.railway.app" uuid="c83a12cb-3771-4b63-bb84-86d3d37f132c">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>org.postgresql.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://pgvector-production-44ff.up.railway.app:5432/ragdb</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
   </component>
 </project>

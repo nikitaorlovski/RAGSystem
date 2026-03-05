@@ -10,10 +10,9 @@ from backend.app.repositories.documents import DocumentRepository
 router = APIRouter(prefix="/documents")
 
 
-# Получение списка документов (для админа)
 @router.get("/")
 async def list_documents(
-    current_user: User = Depends(get_current_user_from_query),  # 👈 Добавить
+    current_user: User = Depends(get_current_user_from_query),
     doc_repo: DocumentRepository = Depends(get_document_repo),
 ):
     require_admin(current_user)
