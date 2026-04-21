@@ -15,5 +15,12 @@
       <jdbc-url>jdbc:postgresql://pgvector-production-44ff.up.railway.app:5432/ragdb</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
+    <data-source source="LOCAL" name="railway@yamabiko.proxy.rlwy.net" uuid="a24ec1ba-39f0-44cd-b9b7-9343907a5ba0">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>org.postgresql.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://yamabiko.proxy.rlwy.net:29708/railway</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
   </component>
 </project>

@@ -46,3 +46,23 @@ class UserRepository:
         await self.session.commit()
         await self.session.refresh(user)
         return user
+
+    async def get_by_id(self, user_id: int) -> User | None:
+        res = await self.session.execute(select(User).where(User.id == user_id))
+        return res.scalar_one_or_none()
+
+    async def get_all_users(self) -> list[User]:
+        res = await self.session.execute(select(User).order_by(User.created_at.desc()))
+        return list(res.scalars().all())
+
+    async def update_role(self, user: User, role: str) -> User:
+        user.role = role
+        await self.session.commit()
+        await self.session.refresh(user)
+        return user
+
+    async def set_active(self, user: User, is_active: bool) -> User:
+        user.is_active = is_active
+        await self.session.commit()
+        await self.session.refresh(user)
+        return user

@@ -26,7 +26,7 @@ PROMPT_TEMPLATE = """
 async def query_rag(query_text: str):
     db = get_pgvector_store()
 
-    docs = db.similarity_search(query_text, k=TOP_K)
+    docs = await db.asimilarity_search(query_text, k=TOP_K)
 
     context = "\n\n".join(
         f"[Источник: {doc.metadata.get('source_ref')}]\n{doc.page_content}"

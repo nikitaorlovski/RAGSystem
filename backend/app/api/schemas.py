@@ -7,3 +7,11 @@ class AskRequest(BaseModel):
     username: str | None = None
     first_name: str | None = None
     last_name: str | None = None
+
+
+class BroadcastRequest(BaseModel):
+    message: str
+
+
+class UserRoleUpdate(BaseModel):
+    role: str

@@ -1,24 +1,19 @@
-FROM python:3.12-bookworm
+FROM python:3.12-slim
 
 ENV PIP_NO_CACHE_DIR=1 \
-    POETRY_VIRTUALENVS_CREATE=false \
-    POETRY_NO_INTERACTION=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
-# Poetry 2.x, чтобы работало с [project]
-RUN pip install --upgrade pip && pip install "poetry>=2,<3"
-RUN poetry config virtualenvs.create false
+# Копируем requirements.txt для Backend
+COPY requirements-backend.txt ./requirements.txt
 
-# Для кеша зависимостей
-COPY pyproject.toml poetry.lock* ./
+# Устанавливаем зависимости для Backend
+RUN pip install --no-cache-dir -r requirements.txt
 
-RUN poetry install --no-root --no-ansi
+# Копируем код Backend
+COPY backend ./backend
 
-# Код
-COPY . .
-
-# Запуск backend (поправил импорт под твою структуру)
+# Запуск Backend
 CMD ["bash", "-lc", "uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"]

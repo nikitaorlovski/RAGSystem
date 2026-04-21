@@ -1,4 +1,5 @@
 import os
+from backend.app.db.database import engine
 from backend.app.ingestion.embeddings import get_embedding_function
 from langchain_postgres import PGVector
 
@@ -12,10 +13,11 @@ def get_pgvector_store() -> PGVector:
 
     embeddings = get_embedding_function()
 
-    # PGVector сам создаёт таблицы/коллекции при первом использовании
     return PGVector(
-        connection=database_url,
+        connection=engine,
         embeddings=embeddings,
         collection_name=COLLECTION_NAME,
-        use_jsonb=True,  # metadata в JSONB
+        use_jsonb=True,
+        async_mode=True,
+        create_extension=False,
     )

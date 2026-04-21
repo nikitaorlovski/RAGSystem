@@ -36,6 +36,7 @@ async def upload_file(
         raise HTTPException(
             status_code=400, detail="Документ с таким именем уже загружен."
         )
+    RAW_PATH.mkdir(parents=True, exist_ok=True)
     file_path = RAW_PATH / file.filename
     with file_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
