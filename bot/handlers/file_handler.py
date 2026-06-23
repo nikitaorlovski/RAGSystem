@@ -19,12 +19,13 @@ if not BACKEND_URL:
     raise RuntimeError("BACKEND_URL is not set")
 
 
-def _user_payload(message: Message) -> dict:
+def _user_payload(message_or_call) -> dict:
+    user = message_or_call.from_user
     return {
-        "user_id": message.from_user.id,
-        "username": message.from_user.username,
-        "first_name": message.from_user.first_name,
-        "last_name": message.from_user.last_name,
+        "user_id": user.id,
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
     }
 
 
@@ -36,7 +37,6 @@ def _extract_detail(response: httpx.Response) -> str | None:
             detail = data.get("detail")
             if isinstance(detail, str):
                 return detail
-            # иногда detail бывает list[dict] при 422
             if isinstance(detail, list) and detail:
                 return str(detail[0])
     except Exception:
@@ -206,8 +206,8 @@ async def show_documents(message: types.Message):
     try:
         timeout = httpx.Timeout(connect=10.0, read=30.0, write=10.0, pool=10.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(
-                f"{BACKEND_URL}/documents/", params=_user_payload(message)
+            response = await client.post(
+                f"{BACKEND_URL}/documents/", json=_user_payload(message)
             )
 
         if response.status_code == 200:
@@ -243,44 +243,120 @@ async def show_documents(message: types.Message):
         await message.answer(f"❌ Неожиданная ошибка: {e}")
 
 
-@router.callback_query(lambda c: c.data.startswith("doc_"))
+@router.callback_query(lambda c: c.data.startswith("doc_") and not c.data.startswith("doc_del:") and c.data != "doc_list_back")
 async def handle_document_choice(callback_query: types.CallbackQuery):
-    await callback_query.answer()  # Убираем "часики"
-
-    doc_id = callback_query.data.split("_")[1]
+    doc_id = callback_query.data.split("_", 1)[1]
 
     try:
         timeout = httpx.Timeout(connect=10.0, read=30.0, write=10.0, pool=10.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
             response = await client.get(
                 f"{BACKEND_URL}/documents/{doc_id}",
-                params=_user_payload(callback_query.message),
+                params=_user_payload(callback_query),
             )
 
         if response.status_code == 200:
             doc = response.json()
-            document_info = (
-                f"📄 <b>Документ:</b> {doc['filename']}\n"
-                f"📊 <b>Статус:</b> {doc['status']}\n"
-                f"👤 <b>Владелец ID:</b> {doc['owner_user_id']}\n"
-                f"📁 <b>Путь:</b> {doc['storage_path']}"
+            builder = InlineKeyboardBuilder()
+            builder.button(
+                text="🗑️ Удалить документ",
+                callback_data=f"doc_del:{doc_id}"
             )
-            await callback_query.message.edit_text(document_info, parse_mode="HTML")
+            builder.button(
+                text="◀️ Назад",
+                callback_data="doc_list_back"
+            )
+            builder.adjust(1)
+
+            status_map = {
+                "indexed": "✅ Готов",
+                "indexing": "⏳ Обрабатывается",
+                "failed": "❌ Ошибка",
+            }
+            status_display = status_map.get(doc.get("status"), doc.get("status", ""))
+
+            owner = doc.get("owner_username")
+            owner_display = f"@{owner}" if owner else f"ID: {doc['owner_user_id']}"
+
+            info = (
+                f"📄 {doc['filename']}\n"
+                f"Статус: {status_display}\n"
+                f"Владелец: {owner_display}"
+            )
+            await callback_query.message.edit_text(info, reply_markup=builder.as_markup())
+            await callback_query.answer()
             return
 
         if response.status_code == 403:
-            await callback_query.message.edit_text("⛔ Нет доступа к этому документу")
+            await callback_query.message.edit_text("⛔ Нет доступа")
+            await callback_query.answer()
             return
 
         if response.status_code == 404:
             await callback_query.message.edit_text("❌ Документ не найден")
+            await callback_query.answer()
             return
 
         detail = _extract_detail(response)
         await callback_query.message.edit_text(
-            f"❌ Ошибка (HTTP {response.status_code})"
-            + (f": {detail}" if detail else "")
+            f"❌ Ошибка ({response.status_code}): {detail or ''}"
         )
+        await callback_query.answer()
 
     except Exception as e:
         await callback_query.message.edit_text(f"❌ Ошибка: {e}")
+        await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data == "doc_list_back")
+async def doc_list_back(callback_query: types.CallbackQuery):
+    try:
+        timeout = httpx.Timeout(connect=10.0, read=30.0, write=10.0, pool=10.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                f"{BACKEND_URL}/documents/", json=_user_payload(callback_query)
+            )
+
+        if response.status_code == 200:
+            documents = response.json()
+            builder = InlineKeyboardBuilder()
+            for doc in documents:
+                builder.button(
+                    text=doc["filename"],
+                    callback_data=f"doc_{doc['id']}"
+                )
+            builder.adjust(1)
+            await callback_query.message.edit_text(
+                "📄 Список загруженных документов:",
+                reply_markup=builder.as_markup()
+            )
+        else:
+            await callback_query.message.edit_text("❌ Не удалось загрузить список")
+    except Exception as e:
+        await callback_query.message.edit_text(f"❌ Ошибка: {e}")
+    await callback_query.answer()
+
+
+@router.callback_query(lambda c: c.data.startswith("doc_del:"))
+async def doc_delete(callback_query: types.CallbackQuery):
+    doc_id = callback_query.data.split(":", 1)[1]
+    await callback_query.message.edit_text("⏳ Удаляю документ...")
+    try:
+        timeout = httpx.Timeout(connect=10.0, read=30.0, write=10.0, pool=10.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                f"{BACKEND_URL}/documents/{doc_id}/delete",
+                json=_user_payload(callback_query),
+            )
+
+        if response.status_code == 200:
+            await callback_query.message.edit_text(f"🗑️ Документ удалён")
+        elif response.status_code == 403:
+            await callback_query.message.edit_text("⛔ Нет прав")
+        elif response.status_code == 404:
+            await callback_query.message.edit_text("❌ Документ не найден")
+        else:
+            await callback_query.message.edit_text(f"❌ Ошибка ({response.status_code})")
+    except Exception as e:
+        await callback_query.message.edit_text(f"❌ Ошибка: {e}")
+    await callback_query.answer()

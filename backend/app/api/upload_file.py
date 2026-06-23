@@ -1,6 +1,8 @@
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
 import shutil
 import os
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from backend.app.core.config import RAW_PATH
 from backend.app.api.deps import (
     get_current_user_from_upload,
@@ -14,6 +16,8 @@ from backend.app.ingestion.ingest import ingest_document
 router = APIRouter(prefix="/upload")
 
 ALLOWED_EXTENSIONS = {".txt", ".pdf", ".docx", ".md", ".csv", ".json"}
+
+_executor = ThreadPoolExecutor(max_workers=2)
 
 
 @router.post("/")
@@ -32,7 +36,6 @@ async def upload_file(
     existing_doc = await doc_repo.get_document_by_filename(file.filename)
 
     if existing_doc:
-        # Если файл уже существует, отправляем ошибку
         raise HTTPException(
             status_code=400, detail="Документ с таким именем уже загружен."
         )
@@ -48,13 +51,38 @@ async def upload_file(
         status="indexing",
     )
 
+    def _run_ingestion():
+        try:
+            ingest_document(str(file_path))
+            return True, None
+        except Exception as e:
+            return False, str(e)
+
     try:
-        await ingest_document(str(file_path))
-        # позже: await doc_repo.set_status(db_doc, "indexed")
+        loop = asyncio.get_event_loop()
+        success, error = await loop.run_in_executor(_executor, _run_ingestion)
+
+        if success:
+            await doc_repo.mark_indexed(db_doc)
+        else:
+            print(f"❌ Ошибка индексации: {error}")
+            try:
+                from backend.app.ingestion.pg_vector_store import delete_vectors_by_source
+                delete_vectors_by_source(file.filename)
+            except Exception:
+                pass
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except Exception:
+                pass
+            await doc_repo.delete_document(db_doc)
+            raise HTTPException(
+                status_code=500, detail=f"Ошибка при обработке документа: {error}"
+            )
+    except HTTPException:
+        raise
     except Exception as e:
-        await doc_repo.mark_failed(db_doc, str(e))
-        raise HTTPException(
-            status_code=500, detail=f"Ошибка при обработке документа: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Ошибка при обработке документа: {str(e)}")
 
     return {"status": "ok", "filename": file.filename, "user_id": user.tg_id}

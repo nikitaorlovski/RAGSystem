@@ -2,16 +2,17 @@ from pathlib import Path
 from langchain_community.document_loaders import TextLoader
 
 
-async def load_document(path: str):
+def load_document(path: str):
     suffix = Path(path).suffix.lower()
 
-    if suffix != ".txt":
+    if suffix not in {".txt", ".md"}:  # Поддерживаем и .txt, и .md
         raise ValueError(f"Unsupported file type: {suffix}")
 
+    # Пытаемся загрузить с разными кодировками
     loaders = [
         lambda: TextLoader(path, encoding="utf-8"),
-        lambda: TextLoader(path, encoding="utf-8-sig"),  # UTF-8 with BOM
-        lambda: TextLoader(path, encoding="cp1251"),  # Windows Russian
+        lambda: TextLoader(path, encoding="utf-8-sig"),
+        lambda: TextLoader(path, encoding="cp1251"),
         lambda: TextLoader(path, encoding="utf-16"),
     ]
 

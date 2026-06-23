@@ -1,12 +1,14 @@
 from langchain_core.documents import Document
+import re
 
 
-async def split_document(docs):
+def split_document(docs, max_chunk_size=1000, min_chunk_size=200):
     """
-    Universal semantic chunking for TXT documents:
+    Universal semantic chunking for TXT and MD documents:
     - split by empty lines (paragraphs)
     - merge small paragraphs
     - add context anchor to each chunk
+    - add a parameter for controlling the max size of chunks
     """
 
     chunks = []
@@ -15,12 +17,13 @@ async def split_document(docs):
         text = doc.page_content
         source = doc.metadata.get("source")
 
-        # Split by paragraphs
-        paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+        # Обработка Markdown разметки, например, выделение заголовков
+        # Можно использовать re.split для улучшенного разделения по заголовкам или абзацам
+        paragraphs = [p.strip() for p in re.split(r"\n\n+", text) if p.strip()]
 
         buffer = ""
         for para in paragraphs:
-            if len(buffer) + len(para) < 800:
+            if len(buffer) + len(para) <= max_chunk_size:
                 buffer += "\n\n" + para
             else:
                 chunks.append(
@@ -31,7 +34,7 @@ async def split_document(docs):
                 )
                 buffer = para
 
-        if buffer:
+        if buffer:  # Добавляем последний фрагмент
             chunks.append(
                 Document(
                     page_content=f"ФРАГМЕНТ ДОКУМЕНТА:\n{buffer.strip()}",

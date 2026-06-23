@@ -22,7 +22,7 @@ def extract_safe_metadata(chunk) -> dict:
 
 
 def hybrid_chunk_document(doc, source: str, max_tokens: int = 512):
-    tokenizer = AutoTokenizer.from_pretrained("sentence-transformers/all-MiniLM-L6-v2")
+    tokenizer = AutoTokenizer.from_pretrained("nomic-ai/nomic-embed-text-v1.5")
 
     chunker = HybridChunker(
         tokenizer=tokenizer,

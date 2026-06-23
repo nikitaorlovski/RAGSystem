@@ -1,15 +1,38 @@
-.venv
-__pycache__
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
 *.pyc
 *.pyo
+*.egg-info/
 
-storage/chroma
-storage/raw
+# IDE
+.idea/
+.vscode/
 
-.git
+# Cache
+.ruff_cache/
+
+# Storage
+storage/raw/
+storage/chroma/
+
+# Git
+.git/
 .gitignore
-__pycache__/
-.idea
-.vscode
 
+# Logs
 *.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Poetry (not used in Docker)
+poetry.lock
+poetry.toml
+pyproject.toml
+
+# Test files
+test.py

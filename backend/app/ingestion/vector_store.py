@@ -1,17 +1,13 @@
 import os
-from backend.app.ingestion.pg_vector_store import get_pgvector_store
+import concurrent.futures
+from backend.app.ingestion.pg_vector_store import get_pgvector_store_sync
+
+
+_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
 
 
 def add_to_vector_store(chunks) -> None:
-    db = get_pgvector_store()
-
     source = chunks[0].metadata["source"]
-
-    # (простой дедуп) — проверяем, есть ли уже записи с таким source
-    # PGVector внутри хранит metadata в jsonb, можно фильтровать через where.
-    # Но API PGVector не всегда даёт прямой "get(where=...)" как Chroma,
-    # поэтому делаем самый простой вариант: добавляем всё и контролируем дедуп на уровне app позже.
-    # Если дедуп важен уже сейчас — скажи, сделаем правильный SQL-предикат.
 
     ids = []
     for i, chunk in enumerate(chunks):
@@ -31,9 +27,10 @@ def add_to_vector_store(chunks) -> None:
 
         ids.append(source_ref)
 
-    db.add_documents(
-        documents=chunks,
-        ids=ids,
-    )
-
+    _executor.submit(_add_sync, chunks, ids).result()
     print(f"✅ Документ добавлен в PGVector: {source}")
+
+
+def _add_sync(chunks, ids):
+    db = get_pgvector_store_sync()
+    db.add_documents(documents=chunks, ids=ids)

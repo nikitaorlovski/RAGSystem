@@ -12,6 +12,27 @@ class UserRepository:
         res = await self.session.execute(select(User).where(User.tg_id == tg_id))
         return res.scalar_one_or_none()
 
+    async def get_by_username(self, username: str) -> User | None:
+        res = await self.session.execute(
+            select(User).where(User.username == username).limit(1)
+        )
+        return res.scalar_one_or_none()
+
+    async def get_or_create_user(
+        self,
+        tg_id: int,
+        username: str | None = None,
+        first_name: str | None = None,
+        last_name: str | None = None,
+        role: str = "user",
+    ) -> User:
+        user = await self.get_by_tg_id(tg_id)
+        if user is not None:
+            if (user.username, user.first_name, user.last_name) != (username, first_name, last_name):
+                user = await self.update_profile(user, username, first_name, last_name)
+            return user
+        return await self.create_user(tg_id, username, first_name, last_name, role)
+
     async def create_user(
         self,
         tg_id: int,
@@ -66,3 +87,11 @@ class UserRepository:
         await self.session.commit()
         await self.session.refresh(user)
         return user
+
+    async def get_all_admins(self) -> list[User]:
+        res = await self.session.execute(
+            select(User)
+            .where(User.role == "admin")
+            .order_by(User.created_at.desc())
+        )
+        return list(res.scalars().all())

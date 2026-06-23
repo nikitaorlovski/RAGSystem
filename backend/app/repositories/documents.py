@@ -32,6 +32,12 @@ class DocumentRepository:
         await self.session.refresh(doc)
         return doc
 
+    async def mark_indexed(self, doc: Document) -> Document:
+        doc.status = "indexed"
+        await self.session.commit()
+        await self.session.refresh(doc)
+        return doc
+
     async def get_all_documents(self) -> list[Document]:
         result = await self.session.execute(
             select(Document).order_by(Document.created_at.desc())
@@ -49,3 +55,7 @@ class DocumentRepository:
             select(Document).filter(Document.filename == filename)
         )
         return result.scalars().first()
+
+    async def delete_document(self, doc: Document) -> None:
+        await self.session.delete(doc)
+        await self.session.commit()
